@@ -4,11 +4,16 @@ workflows:
     instance_type: mac_mini_m2
     max_build_duration: 60
     environment:
-      node: 20
+      node: 24
       xcode: latest
     scripts:
       - name: Install dependencies and generate iOS project
         script: |
+          set -e
+          sudo n 24 || n 24 || (brew install node@24 && export PATH="$(brew --prefix node@24)/bin:$PATH")
+          hash -r
+          export PATH="/usr/local/bin:$PATH"
+          echo "Using node: $(which node) ($(node -v))"
           npm install
           npm install @capacitor/ios
           rm -rf ios
