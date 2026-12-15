@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: macos-15
 
     steps:
       - name: Checkout code
@@ -21,6 +21,8 @@ jobs:
       - name: Install dependencies and generate iOS project
         run: |
           npm install
+          npm install @capacitor/ios
+          rm -rf ios
           npx cap add ios
           npx cap sync ios
 
@@ -34,21 +36,33 @@ jobs:
             brew install imagemagick
             mkdir -p assets
             magick "www/icon.ico[-1]" -resize 1024x1024 -alpha remove -alpha off assets/icon.png
-            npx @capacitor/assets generate --ios --iconBackgroundColor '#ffffff'
+            npx --yes @capacitor/assets generate --ios --iconBackgroundColor '#ffffff'
           fi
 
       - name: Build Unsigned Xcode Archive
         run: |
           cd ios/App
-          xcodebuild -project App.xcodeproj \
-            -scheme App \
-            -configuration Release \
-            -sdk iphoneos \
-            -archivePath $PWD/build/App.xcarchive \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            archive
+          if [ -d "App.xcworkspace" ]; then
+            xcodebuild -workspace App.xcworkspace \
+              -scheme App \
+              -configuration Release \
+              -sdk iphoneos \
+              -archivePath "$PWD/build/App.xcarchive" \
+              CODE_SIGN_IDENTITY="" \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGNING_ALLOWED=NO \
+              archive
+          else
+            xcodebuild -project App.xcodeproj \
+              -scheme App \
+              -configuration Release \
+              -sdk iphoneos \
+              -archivePath "$PWD/build/App.xcarchive" \
+              CODE_SIGN_IDENTITY="" \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGNING_ALLOWED=NO \
+              archive
+          fi
 
       - name: Package into Unsigned IPA
         run: |
