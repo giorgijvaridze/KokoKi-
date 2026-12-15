@@ -1,0 +1,63 @@
+name: Build KokoKi! Unsigned IPA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies and generate iOS project
+        run: |
+          npm install
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Set App Display Name to KokoKi!
+        run: |
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'KokoKi!'" ios/App/App/Info.plist
+
+      - name: Convert icon.ico to iOS App Icon
+        run: |
+          if [ -f "www/icon.ico" ]; then
+            brew install imagemagick
+            mkdir -p assets
+            magick "www/icon.ico[-1]" -resize 1024x1024 -alpha remove -alpha off assets/icon.png
+            npx @capacitor/assets generate --ios --iconBackgroundColor '#ffffff'
+          fi
+
+      - name: Build Unsigned Xcode Archive
+        run: |
+          cd ios/App
+          xcodebuild -project App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -archivePath $PWD/build/App.xcarchive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            archive
+
+      - name: Package into Unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -r ios/App/build/App.xcarchive/Products/Applications/App.app Payload/
+          zip -r "KokoKi-unsigned.ipa" Payload
+
+      - name: Upload Unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: KokoKi-unsigned-ipa
+          path: KokoKi-unsigned.ipa
